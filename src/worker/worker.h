@@ -3,12 +3,13 @@
 #include <map>
 #include <memory>
 
-class Worker final{
+class Worker final {
 public:
-    Worker(std::map<std::string,std::unique_ptr<Curves>> curves,std::map<std::string,std::unique_ptr<Cf>> cfs);
+    Worker(std::map<std::string, std::unique_ptr<Curves>> curves, std::map<std::string, std::unique_ptr<Cf>> cfs);
     void run();
-    const std::map<std::string,std::unique_ptr<Cf>>& get_res() const;
+    const std::map<std::string, std::map<std::string, std::unique_ptr<Cf>>>& get_res() const;
 private:
-    std::map<std::string,std::unique_ptr<Curves>> curves;
-    std::map<std::string,std::unique_ptr<Cf>> cfs;
+    std::map<std::string, std::unique_ptr<Curves>> curves;
+    std::map<std::string, std::unique_ptr<Cf>> cfs;
+    std::map<std::string, std::map<std::string, std::unique_ptr<Cf>>> res;
 };
