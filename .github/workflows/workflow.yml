@@ -1,0 +1,50 @@
+name: C++ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get changed C++ files
+        id: changed-files
+        uses: tj-actions/changed-files@v45
+        with:
+          files: |
+            **/*.cpp
+            **/*.cc
+            **/*.cxx
+            **/*.hpp
+            **/*.h
+            **/*.hh
+            **/*.hxx
+          separator: " "
+
+      - name: Install clang-format
+        if: steps.changed-files.outputs.any_changed == 'true'
+        run: pip install clang-format==18.1.8
+
+      - name: Check code style
+        if: steps.changed-files.outputs.any_changed == 'true'
+        run: |
+          echo "Checking: ${{ steps.changed-files.outputs.all_changed_files }}"
+          clang-format --dry-run --Werror \
+            ${{ steps.changed-files.outputs.all_changed_files }}
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure --no-tests=error
