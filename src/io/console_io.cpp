@@ -1,20 +1,29 @@
 #include "console_io.h"
 
-std::map<std::string,std::unique_ptr<Curves>> console_io::getCurve() {
-    std::map<std::string,std::unique_ptr<Curves>> curves;
-    std::string input = "";
-    long long nums;
+std::map<std::string, std::unique_ptr<Curves>> console_io::getCurve() {
+    std::map<std::string, std::unique_ptr<Curves>> curves;
+    long long nums = 0;
     try {
-        std::cin >> nums;
-        for (std::size_t i = 0;i<nums;i++) {
-            std::cin >> input;
-            std::unique_ptr<Curves> curve = std::make_unique<Curves>(parser::parseCurveFromString(input));
-            curves[curve->get_scenario_code()] = std::move(curve);
+        if (!(std::cin >> nums))
+            throw std::runtime_error("getCurve: failed to read count");
+        if (nums < 0)
+            throw std::runtime_error("getCurve: negative count");
+
+        std::string input;
+        for (long long i = 0; i < nums; ++i) {
+            if (!std::getline(std::cin >> std::ws, input))
+                throw std::runtime_error("getCurve: unexpected EOF");
+
+            auto curve = std::make_unique<Curves>(
+                parser::parseCurveFromString(input));
+
+            std::string key = curve->get_scenario_code() + "|" +
+                              std::to_string(curve->get_bucket_id());
+            curves[key] = std::move(curve);
         }
-    }
-    catch (std::exception& e) {
-        std::cerr << e.what();
-        throw std::runtime_error(e.what());
+    } catch (const std::exception& e) {
+        std::cerr << "getCurve: " << e.what() << "\n";
+        throw;
     }
     return curves;
 }
