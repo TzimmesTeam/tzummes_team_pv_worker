@@ -36,11 +36,11 @@ Curves parser::parseCurveFromString(const std::string& curve) {
                 state++;
             }
             else
-                tmp += curve[i];
+                tmp.push_back( curve[i]);
         }
         if (state == 3) {
             df = std::stold(tmp);
-            tmp.clear();
+            tmp = "";
             ++state;
         }
         if (state != 4)
@@ -94,14 +94,14 @@ CashFlowItem parser::parseCfFromString(const std::string& cf) {
                 state++;
             }
             else
-                tmp += cf[i];
+                tmp.push_back( cf[i]);
         }
-        if (state == 4) {
+        if (state == 5) {
             days_from_period_start = std::stoi(tmp);
             tmp.clear();
             ++state;
         }
-        if (state != 5)
+        if (state != 6)
             throw std::runtime_error("expected 6 fields, got " + std::to_string(state));
     }
     catch (std::exception& e) {

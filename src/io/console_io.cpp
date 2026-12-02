@@ -25,6 +25,7 @@ std::map<std::string,std::unique_ptr<Cf>> console_io::getCF() {
     try {
         std::cin >> nums;
         for (std::size_t i = 0;i<nums;i++) {
+            std::cin >> input;
             CashFlowItem item = parser::parseCfFromString(input);
             if (cfs.find(item.get_deal_id()) == cfs.end()) {
                 std::unique_ptr<Cf> cfu = std::make_unique<Cf>(item.get_deal_id());
