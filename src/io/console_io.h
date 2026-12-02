@@ -6,6 +6,7 @@
 
 class console_io final: public io_interface {
     public:
+    ~console_io() = default;
     std::map<std::string,std::unique_ptr<Curves>> getCurve() override;
     std::map<std::string,std::unique_ptr<Cf>> getCF() override;
 };

@@ -7,6 +7,7 @@ std::map<std::string,std::unique_ptr<Curves>> console_io::getCurve() {
     try {
         std::cin >> nums;
         for (std::size_t i = 0;i<nums;i++) {
+            std::cin >> input;
             std::unique_ptr<Curves> curve = std::make_unique<Curves>(parser::parseCurveFromString(input));
             curves[curve->get_scenario_code()] = std::move(curve);
         }

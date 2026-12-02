@@ -53,10 +53,10 @@ Curves parser::parseCurveFromString(const std::string& curve) {
 }
 
 
-CashFlowItem parseCfFromString(const std::string& cf) {
+CashFlowItem parser::parseCfFromString(const std::string& cf) {
     //id,date,type,am,bal,day
     //1 22.9.2022 interest 23224.76 3607002.33 31
-    std::string id = 0;
+    std::string id = "";
     std::string date = "";
     std::string type = "";
     long double amount = 0;
@@ -83,8 +83,10 @@ CashFlowItem parseCfFromString(const std::string& cf) {
                         break;
                     case 4:
                         remaining_balance = std::stold(tmp);
+                        break;
                     case 5:
                         days_from_period_start = std::stoi(tmp);
+                        break;
                     default:
                         throw std::runtime_error("too many fields (index " + std::to_string(state) + ")");
                 }
