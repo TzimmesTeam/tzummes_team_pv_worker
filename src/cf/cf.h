@@ -1,13 +1,35 @@
-//
-// Created by Leonid on 12/2/2026.
-//
+#pragma once
+#include <string>
+#include <vector>
+#include <iomanip>
 
-#ifndef PV_WORKER_CF_H
-#define PV_WORKER_CF_H
+class CashFlowItem final{
+public:
+    CashFlowItem(std::string deal_id,std::string payment_date,std::string payment_type,double amount,double remaining_balance,int days_from_period_start);
 
+    std::string get_deal_id() const;
+    std::string get_payment_date() const;
+    std::string get_payment_type() const;
+    double get_amount() const;
+    double get_remaining_balance() const;
+    int get_days_from_period_start() const;
 
-class cf {
+private:
+    std::string deal_id;
+    std::string payment_date;
+    std::string payment_type;
+    double amount;
+    double remaining_balance;
+    int days_from_period_start;
 };
 
-
-#endif //PV_WORKER_CF_H
+class Cf final{
+public:
+    Cf(std::string id);
+    void add_cash_flow(const CashFlowItem& cf);
+    const std::vector<CashFlowItem>& get_cash_flows() const;
+    std::string get_deal_id() const;
+private:
+    std::string deal_id;
+    std::vector<CashFlowItem> cash_flows;
+};

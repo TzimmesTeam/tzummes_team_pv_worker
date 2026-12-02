@@ -17,6 +17,7 @@ FetchContent_Declare(
         GIT_TAG        v0.7.1
         GIT_SHALLOW    TRUE
 )
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(glog)
 
 add_library(lib
@@ -25,7 +26,6 @@ add_library(lib
         src/parser/parser.h
         src/cf/cf.cpp
         src/cf/cf.h
-        src/io/io_interface.cpp
         src/io/io_interface.h
         src/io/console_io.cpp
         src/io/console_io.h

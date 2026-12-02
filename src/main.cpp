@@ -5,17 +5,22 @@
 #include <string>
 #include <memory>
 #include <glog/logging.h>
+#include "io/console_io.h"
 
 int main(int argc, char** argv) {
     std::map<std::string,std::unique_ptr<Curves>> curves;
-    //google::InitGoogleLogging(argv[0]);
+    std::map<std::string,std::unique_ptr<Cf>> cfs;
+    console_io input;
 
-    //input 7 curves
+    google::InitGoogleLogging(argv[0]);
+    google::SetStderrLogging(google::GLOG_INFO);
+    LOG(INFO) << "Server started";
+    google::ShutdownGoogleLogging();
 
-    //google::SetStderrLogging(google::GLOG_INFO);
-
-
-    //LOG(INFO) << "Server started";
     std::cout << "Server started" << std::endl;
-    //google::ShutdownGoogleLogging();
+
+    curves = input.getCurve();
+    cfs = input.getCF();
+
+
 }

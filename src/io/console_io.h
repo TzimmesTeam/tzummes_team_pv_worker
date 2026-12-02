@@ -1,13 +1,11 @@
-//
-// Created by Leonid on 12/2/2026.
-//
+#pragma once
+#include "io/io_interface.h"
+#include <glog/logging.h>
+#include <parser/parser.h>
+#include <iostream>
 
-#ifndef PV_WORKER_CONSOLE_IO_H
-#define PV_WORKER_CONSOLE_IO_H
-
-
-class console_io {
+class console_io final: public io_interface {
+    public:
+    std::map<std::string,std::unique_ptr<Curves>> getCurve() override;
+    std::map<std::string,std::unique_ptr<Cf>> getCF() override;
 };
-
-
-#endif //PV_WORKER_CONSOLE_IO_H
