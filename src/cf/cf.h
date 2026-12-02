@@ -7,9 +7,9 @@ class CashFlowItem final{
 public:
     CashFlowItem(std::string deal_id,std::string payment_date,std::string payment_type,double amount,double remaining_balance,int days_from_period_start);
 
-    std::string get_deal_id() const;
-    std::string get_payment_date() const;
-    std::string get_payment_type() const;
+    const std::string& get_deal_id() const;
+    const std::string& get_payment_date() const;
+    const std::string& get_payment_type() const;
     double get_amount() const;
     double get_remaining_balance() const;
     int get_days_from_period_start() const;

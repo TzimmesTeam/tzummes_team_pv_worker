@@ -29,6 +29,8 @@ add_library(lib
         src/io/io_interface.h
         src/io/console_io.cpp
         src/io/console_io.h
+        src/worker/worker.cpp
+        src/worker/worker.h
 )
 
 target_include_directories(lib PUBLIC src)

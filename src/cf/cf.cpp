@@ -2,13 +2,13 @@
 
 CashFlowItem::CashFlowItem(std::string deal_id,std::string payment_date,std::string payment_type,double amount,double remaining_balance,int days_from_period_start):deal_id(deal_id),payment_date(payment_date), payment_type(payment_type),amount(amount),remaining_balance(remaining_balance),days_from_period_start(days_from_period_start) {}
 
-std::string CashFlowItem::get_deal_id() const {
+const std::string& CashFlowItem::get_deal_id() const {
     return deal_id;
 }
-std::string CashFlowItem::get_payment_date() const {
+const std::string& CashFlowItem::get_payment_date() const {
     return payment_date;
 }
-std::string CashFlowItem::get_payment_type() const {
+const std::string& CashFlowItem::get_payment_type() const {
     return payment_type;
 }
 double CashFlowItem::get_amount() const {

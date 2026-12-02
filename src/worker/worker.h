@@ -1,0 +1,14 @@
+#include <curves/curves.h>
+#include <cf/cf.h>
+#include <map>
+#include <memory>
+
+class Worker final{
+public:
+    Worker(std::map<std::string,std::unique_ptr<Curves>> curves,std::map<std::string,std::unique_ptr<Cf>> cfs);
+    void run();
+    const std::map<std::string,std::unique_ptr<Cf>>& get_res() const;
+private:
+    std::map<std::string,std::unique_ptr<Curves>> curves;
+    std::map<std::string,std::unique_ptr<Cf>> cfs;
+};
