@@ -27,8 +27,8 @@ void print_result(
       for (const auto &item : cf->get_cash_flows()) {
         std::cout << cf->get_deal_id() << ";" << item.get_payment_date() << ";"
                   << item.get_payment_type() << ";" << std::fixed
-                  << std::setprecision(2) << item.get_amount() << ";"
-                  << std::fixed << std::setprecision(2)
+                  << std::setprecision(8) << item.get_amount() << ";"
+                  << std::fixed << std::setprecision(8)
                   << item.get_remaining_balance() << ";"
                   << item.get_days_from_period_start() << ";" << scenario_code
                   << "\n";
