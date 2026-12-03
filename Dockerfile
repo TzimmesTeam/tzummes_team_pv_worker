@@ -7,12 +7,11 @@ COPY src ./src
 RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release \
  && cmake --build /build --target app
 
-FROM golang:1.23 AS go-build
+FROM golang:1.26 AS go-build
 WORKDIR /svc
-COPY s3-queue-service/go.mod s3-queue-service/go.sum ./
+COPY s3-queue-service/ ./
 RUN go mod download
-COPY s3-queue-service/ .
-RUN CGO_ENABLED=0 go build -o /out/pv-service ./cmd/pv-service
+RUN CGO_ENABLED=0 go build -trimpath -o /out/pv-service ./cmd/pv-service
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \

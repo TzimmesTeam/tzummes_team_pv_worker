@@ -44,7 +44,7 @@ type PVRow struct {
 }
 
 func Read[T any](data []byte) ([]T, error) {
-	return parquet.Read[T](bytes.NewReader(data))
+	return parquet.Read[T](bytes.NewReader(data), int64(len(data)))
 }
 
 func Write[T any](rows []T) ([]byte, error) {

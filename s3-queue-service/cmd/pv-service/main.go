@@ -39,7 +39,7 @@ func main() {
 		slog.Error("jetstream init", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("pv-service started", "stream", cfg.Stream, "subject", cfg.Prefix+".pv.tasks")
+    slog.Info("pv-service started", "stream", cfg.Stream, "req_subject", cfg.ReqSubject, "res_subject", cfg.ResSubject)
 	if err := cons.Run(ctx); err != nil && ctx.Err() == nil {
 		slog.Error("consumer stopped", "err", err)
 		os.Exit(1)
