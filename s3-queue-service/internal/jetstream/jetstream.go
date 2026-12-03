@@ -64,15 +64,15 @@ func (c *Consumer) Run(ctx context.Context) error {
 	go func() { <-ctx.Done(); it.Stop() }()
 
 	for {
-        msg, err := it.Next()
-        if err != nil {
-            if ctx.Err() != nil {
-                return nil
-            }
-            return err
-        }
-        c.handle(ctx, msg)
-    }
+		msg, err := it.Next()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		c.handle(ctx, msg)
+	}
 }
 
 func (c *Consumer) handle(ctx context.Context, msg jetstream.Msg) {

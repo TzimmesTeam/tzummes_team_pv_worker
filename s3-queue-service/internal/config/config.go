@@ -7,7 +7,6 @@ import (
 )
 
 type Config struct {
-
 	NatsURL           string
 	Stream            string
 	StreamSubjects    string
@@ -17,14 +16,14 @@ type Config struct {
 	AckWait           time.Duration
 	MaxDeliver        int
 	HeartbeatInterval time.Duration
-    S3Endpoint   string
-	S3Region     string
-	S3AccessKey  string
-	S3SecretKey  string
-	S3PathStyle  bool
-	OutputBucket string
-	OutputPrefix string
-	WorkerBin string
+	S3Endpoint        string
+	S3Region          string
+	S3AccessKey       string
+	S3SecretKey       string
+	S3PathStyle       bool
+	OutputBucket      string
+	OutputPrefix      string
+	WorkerBin         string
 }
 
 func env(k, def string) string {

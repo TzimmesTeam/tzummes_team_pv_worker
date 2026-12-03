@@ -49,7 +49,7 @@ func (p *Pipeline) Process(ctx context.Context, t contract.Task) error {
 	}
 	curves := make([]worker.CurvePoint, 0, len(curveRows))
 	for _, c := range curveRows {
-		curves = append(curves, worker.CurvePoint{Bucket: c.BucketID, Tenor: c.TenorYears, Scenario: c.ScenarioCode, DF: c.DF/100.0})
+		curves = append(curves, worker.CurvePoint{Bucket: c.BucketID, Tenor: c.TenorYears, Scenario: c.ScenarioCode, DF: c.DF / 100.0})
 	}
 
 	var cfs []worker.CFItem
@@ -104,7 +104,7 @@ func (p *Pipeline) Process(ctx context.Context, t contract.Task) error {
 			Days: it.Days, ScenarioCode: it.Scenario,
 		})
 	}
- blob, err := parquetio.Write(rows)
+	blob, err := parquetio.Write(rows)
 	if err != nil {
 		return err
 	}
