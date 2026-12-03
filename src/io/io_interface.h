@@ -1,13 +1,12 @@
-//
-// Created by Leonid on 12/2/2026.
-//
-
-#ifndef PV_WORKER_IO_INTERFACE_H
-#define PV_WORKER_IO_INTERFACE_H
-
+#pragma once
+#include "cf/cf.h"
+#include "curves/curves.h"
+#include <map>
+#include <memory>
 
 class io_interface {
+public:
+  virtual ~io_interface() = default;
+  virtual std::map<std::string, std::unique_ptr<Curves>> getCurve() = 0;
+  virtual std::map<std::string, std::unique_ptr<Cf>> getCF() = 0;
 };
-
-
-#endif //PV_WORKER_IO_INTERFACE_H
