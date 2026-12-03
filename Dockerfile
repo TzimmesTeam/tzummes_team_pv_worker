@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 COPY CMakeLists.txt .
 COPY src ./src
-RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPV_BUILD_TESTS=OFF \
  && cmake --build /build --target app
 
 FROM golang:1.26 AS go-build
