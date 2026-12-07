@@ -7,6 +7,7 @@ import (
 )
 
 type Config struct {
+	// NATS / JetStream
 	NatsURL           string
 	Stream            string
 	StreamSubjects    string
@@ -16,14 +17,26 @@ type Config struct {
 	AckWait           time.Duration
 	MaxDeliver        int
 	HeartbeatInterval time.Duration
-	S3Endpoint        string
-	S3Region          string
-	S3AccessKey       string
-	S3SecretKey       string
-	S3PathStyle       bool
-	OutputBucket      string
-	OutputPrefix      string
-	WorkerBin         string
+
+	// S3
+	S3Endpoint   string
+	S3Region     string
+	S3AccessKey  string
+	S3SecretKey  string
+	S3PathStyle  bool
+	OutputBucket string
+	OutputPrefix string
+
+	// Redis cache
+	RedisAddr    string
+	RedisDB      int
+	RedisEnabled bool
+	CacheEtagTTL time.Duration
+	CacheDataTTL time.Duration
+	CacheTimeout time.Duration
+
+	// C++ core
+	WorkerBin string
 }
 
 func env(k, def string) string {
@@ -51,7 +64,7 @@ func envInt(k string, def int) int {
 		return def
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || n <= 0 {
+	if err != nil || n < 0 {
 		return def
 	}
 	return n
@@ -88,6 +101,13 @@ func Load() Config {
 		S3PathStyle:  envBool("S3_PATH_STYLE", true),
 		OutputBucket: env("S3_CURATED_BUCKET", "irrbb-curated-local"),
 		OutputPrefix: env("PV_OUTPUT_PREFIX", "pv_projection"),
+
+		RedisAddr:    env("REDIS_ADDR", ""),
+		RedisDB:      envInt("REDIS_DB", 0),
+		RedisEnabled: envBool("REDIS_ENABLED", true),
+		CacheEtagTTL: envDur("CACHE_ETAG_TTL", 60*time.Second),
+		CacheDataTTL: envDur("CACHE_DATA_TTL", 24*time.Hour),
+		CacheTimeout: envDur("CACHE_TIMEOUT", 200*time.Millisecond),
 
 		WorkerBin: env("PV_WORKER_BIN", "/app/pv_worker"),
 	}

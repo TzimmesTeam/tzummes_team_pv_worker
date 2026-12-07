@@ -48,7 +48,7 @@ func (r *Runner) Run(ctx context.Context, curves []CurvePoint, cfs []CFItem) ([]
 	}
 	fmt.Fprintf(&in, "%d\n", len(cfs))
 	for _, f := range cfs {
-		fmt.Fprintf(&in, "%d;%s;%s;%.2f;%.2f;%d\n", f.DealID, f.Date, f.Type, f.Amount, f.Balance, f.Days)
+		fmt.Fprintf(&in, "%d;%s;%s;%.8f;%.8f;%d\n", f.DealID, f.Date, f.Type, f.Amount, f.Balance, f.Days)
 	}
 
 	cmd := exec.CommandContext(ctx, r.bin)
@@ -63,7 +63,7 @@ func (r *Runner) Run(ctx context.Context, curves []CurvePoint, cfs []CFItem) ([]
 
 func parseOutput(buf *bytes.Buffer) ([]PVItem, error) {
 	sc := bufio.NewScanner(buf)
-	sc.Buffer(make([]byte, 1024*1024), 64*1024*1024)
+	sc.Buffer(make([]byte, 1024*1024), 256*1024*1024)
 	if !sc.Scan() {
 		return nil, fmt.Errorf("pv_worker: empty output")
 	}
@@ -73,7 +73,7 @@ func parseOutput(buf *bytes.Buffer) ([]PVItem, error) {
 	}
 	total, err := strconv.Atoi(head[1])
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("pv_worker: bad header count: %w", err)
 	}
 	out := make([]PVItem, 0, total)
 	for sc.Scan() {

@@ -64,6 +64,16 @@ services:
         condition: service_healthy
     restart: "no"
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: on-failure
+
   pv-service:
     build:
       context: .
@@ -73,6 +83,8 @@ services:
         condition: service_healthy
       s3-init:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     environment:
       NATS_URL: nats://nats:4222
       NATS_STREAM: CONTROL_PLANE
@@ -87,6 +99,8 @@ services:
       S3_CURATED_BUCKET: ${S3_CURATED_BUCKET:-irrbb-curated-local}
       PV_OUTPUT_PREFIX: pv_projection
       PV_WORKER_BIN: /app/pv_worker
+      REDIS_ADDR: redis:6379
+      REDIS_ENABLED: "true"
     restart: on-failure
 
 volumes:

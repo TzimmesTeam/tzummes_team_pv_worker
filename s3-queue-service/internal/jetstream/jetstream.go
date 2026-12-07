@@ -116,7 +116,6 @@ func (c *Consumer) handle(ctx context.Context, msg jetstream.Msg) {
 		_ = msg.NakWithDelay(5 * time.Second)
 		return
 	}
-
 	if _, err := c.js.Publish(ctx, c.cfg.ResSubject, data,
 		jetstream.WithMsgID(t.TaskID+"-"+ev.Status)); err != nil {
 		log.Error("publish event failed, nak", "err", err)
