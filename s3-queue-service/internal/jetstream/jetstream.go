@@ -3,6 +3,7 @@ package jetstream
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -29,17 +30,25 @@ func New(nc *nats.Conn, cfg config.Config, pipe *pipeline.Pipeline) (*Consumer, 
 	return &Consumer{js: js, cfg: cfg, pipe: pipe}, nil
 }
 
+
 func (c *Consumer) ensureStream(ctx context.Context) error {
 	subjects := strings.Split(c.cfg.StreamSubjects, ",")
 	for i := range subjects {
 		subjects[i] = strings.TrimSpace(subjects[i])
 	}
 	_, err := c.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
-		Name:     c.cfg.Stream,
-		Subjects: subjects,
-		Storage:  jetstream.FileStorage,
+		Name:       c.cfg.Stream,
+		Subjects:   subjects,
+		Storage:    jetstream.FileStorage,
+		Retention:  jetstream.WorkQueuePolicy,
+		Duplicates: 10 * time.Minute,
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("ensure stream %q: %w "+
+			"(retention/subjects must match control-plane; if an old stream with Limits retention exists, "+
+			"delete it once: nats stream rm %s -f)", c.cfg.Stream, err, c.cfg.Stream)
+	}
+	return nil
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
