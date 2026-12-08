@@ -1,4 +1,3 @@
-
 #include "worker.h"
 #include <algorithm>
 #include <atomic>
@@ -17,7 +16,9 @@ long double interpolate_df(const CurvePoints &pts, long double tenor) {
     return pts.back().second;
   auto hi = std::upper_bound(
       pts.begin(), pts.end(), tenor,
-      [](long double t, const auto &p) { return t < p.first; });
+      [](long double t, const std::pair<long double, long double> &p) {
+        return t < p.first;
+      });
   auto lo = hi - 1;
   long double w = (tenor - lo->first) / (hi->first - lo->first);
   return lo->second + w * (hi->second - lo->second);
@@ -36,7 +37,10 @@ void Worker::run() {
   }
   for (auto &[sc, pts] : curve_by_scenario) {
     std::sort(pts.begin(), pts.end(),
-              [](const auto &a, const auto &b) { return a.first < b.first; });
+              [](const std::pair<long double, long double> &a,
+                 const std::pair<long double, long double> &b) {
+                return a.first < b.first;
+              });
   }
 
   std::vector<std::string> keys;
@@ -47,7 +51,7 @@ void Worker::run() {
   std::atomic<size_t> next{0};
   std::mutex mtx;
 
-  auto work = [&]() {
+  auto work = [&] {
     for (size_t i = next.fetch_add(1, std::memory_order_relaxed);
          i < keys.size(); i = next.fetch_add(1, std::memory_order_relaxed)) {
       auto it = cfs.find(keys[i]);

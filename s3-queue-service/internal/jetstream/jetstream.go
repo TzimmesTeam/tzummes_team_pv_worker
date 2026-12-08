@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -30,7 +31,6 @@ func New(nc *nats.Conn, cfg config.Config, pipe *pipeline.Pipeline) (*Consumer, 
 	return &Consumer{js: js, cfg: cfg, pipe: pipe}, nil
 }
 
-
 func (c *Consumer) ensureStream(ctx context.Context) error {
 	subjects := strings.Split(c.cfg.StreamSubjects, ",")
 	for i := range subjects {
@@ -51,6 +51,13 @@ func (c *Consumer) ensureStream(ctx context.Context) error {
 	return nil
 }
 
+func maxConcurrentTasks(n int) int {
+	if n <= 0 {
+		return 1
+	}
+	return n
+}
+
 func (c *Consumer) Run(ctx context.Context) error {
 	if err := c.ensureStream(ctx); err != nil {
 		return err
@@ -61,6 +68,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		FilterSubject: c.cfg.ReqSubject,
 		AckWait:       c.cfg.AckWait,
 		MaxDeliver:    c.cfg.MaxDeliver,
+		MaxAckPending: maxConcurrentTasks(c.cfg.MaxConcurrentTasks),
 	})
 	if err != nil {
 		return err
@@ -69,18 +77,57 @@ func (c *Consumer) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer it.Stop()
-	go func() { <-ctx.Done(); it.Stop() }()
+	var handlers sync.WaitGroup
+	consumerCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stopIterator := make(chan struct{})
+	var stopOnce sync.Once
+	stop := func() { stopOnce.Do(func() { close(stopIterator); it.Stop() }) }
+	go func() {
+		select {
+		case <-consumerCtx.Done():
+			stop()
+		case <-stopIterator:
+		}
+	}()
+	defer func() {
+		cancel()
+		stop()
+		handlers.Wait()
+	}()
 
+	limit := maxConcurrentTasks(c.cfg.MaxConcurrentTasks)
+	semaphore := make(chan struct{}, limit)
 	for {
+		if consumerCtx.Err() != nil {
+			return nil
+		}
+		select {
+		case semaphore <- struct{}{}:
+		case <-consumerCtx.Done():
+			return nil
+		}
+
 		msg, err := it.Next()
 		if err != nil {
-			if ctx.Err() != nil {
+			<-semaphore
+			if consumerCtx.Err() != nil {
 				return nil
 			}
 			return err
 		}
-		c.handle(ctx, msg)
+		if consumerCtx.Err() != nil {
+			<-semaphore
+			_ = msg.Nak()
+			return nil
+		}
+
+		handlers.Add(1)
+		go func(msg jetstream.Msg) {
+			defer handlers.Done()
+			defer func() { <-semaphore }()
+			c.handle(consumerCtx, msg)
+		}(msg)
 	}
 }
 

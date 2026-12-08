@@ -8,15 +8,16 @@ import (
 
 type Config struct {
 	// NATS / JetStream
-	NatsURL           string
-	Stream            string
-	StreamSubjects    string
-	ReqSubject        string
-	ResSubject        string
-	Consumer          string
-	AckWait           time.Duration
-	MaxDeliver        int
-	HeartbeatInterval time.Duration
+	NatsURL            string
+	Stream             string
+	StreamSubjects     string
+	ReqSubject         string
+	ResSubject         string
+	Consumer           string
+	AckWait            time.Duration
+	MaxDeliver         int
+	HeartbeatInterval  time.Duration
+	MaxConcurrentTasks int
 
 	// S3
 	S3Endpoint   string
@@ -70,6 +71,18 @@ func envInt(k string, def int) int {
 	return n
 }
 
+func envPositiveInt(k string, def int) int {
+	v := os.Getenv(k)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return def
+	}
+	return n
+}
+
 func envDur(k string, def time.Duration) time.Duration {
 	v := os.Getenv(k)
 	if v == "" {
@@ -84,15 +97,16 @@ func envDur(k string, def time.Duration) time.Duration {
 
 func Load() Config {
 	return Config{
-		NatsURL:           env("NATS_URL", "nats://nats:4222"),
-		Stream:            env("NATS_STREAM", "CONTROL_PLANE"),
-		StreamSubjects:    env("NATS_STREAM_SUBJECTS", "calc.>"),
-		ReqSubject:        env("NATS_REQ_SUBJECT", "calc.pv.tasks"),
-		ResSubject:        env("NATS_RES_SUBJECT", "calc.pv.events"),
-		Consumer:          env("NATS_CONSUMER", "pv-worker"),
-		AckWait:           envDur("NATS_ACK_WAIT", 5*time.Minute),
-		MaxDeliver:        envInt("NATS_MAX_DELIVER", 5),
-		HeartbeatInterval: envDur("NATS_HEARTBEAT_INTERVAL", 60*time.Second),
+		NatsURL:            env("NATS_URL", "nats://nats:4222"),
+		Stream:             env("NATS_STREAM", "CONTROL_PLANE"),
+		StreamSubjects:     env("NATS_STREAM_SUBJECTS", "calc.>"),
+		ReqSubject:         env("NATS_REQ_SUBJECT", "calc.pv.tasks"),
+		ResSubject:         env("NATS_RES_SUBJECT", "calc.pv.events"),
+		Consumer:           env("NATS_CONSUMER", "pv-worker"),
+		AckWait:            envDur("NATS_ACK_WAIT", 5*time.Minute),
+		MaxDeliver:         envInt("NATS_MAX_DELIVER", 5),
+		HeartbeatInterval:  envDur("NATS_HEARTBEAT_INTERVAL", 60*time.Second),
+		MaxConcurrentTasks: envPositiveInt("PV_MAX_CONCURRENT_TASKS", 2),
 
 		S3Endpoint:   env("S3_ENDPOINT", "http://s3:8333"),
 		S3Region:     env("S3_REGION", "us-east-1"),
