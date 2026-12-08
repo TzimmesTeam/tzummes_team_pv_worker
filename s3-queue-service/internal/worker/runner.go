@@ -63,7 +63,8 @@ func (r *Runner) Run(ctx context.Context, curves []CurvePoint, cfs []CFItem) ([]
 
 func parseOutput(buf *bytes.Buffer) ([]PVItem, error) {
 	sc := bufio.NewScanner(buf)
-	sc.Buffer(make([]byte, 1024*1024), 256*1024*1024)
+	sc.Buffer(make([]byte, 1024*1024), 1024*1024*1024)
+
 	if !sc.Scan() {
 		return nil, fmt.Errorf("pv_worker: empty output")
 	}
@@ -75,6 +76,7 @@ func parseOutput(buf *bytes.Buffer) ([]PVItem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pv_worker: bad header count: %w", err)
 	}
+
 	out := make([]PVItem, 0, total)
 	for sc.Scan() {
 		line := sc.Text()
@@ -85,11 +87,32 @@ func parseOutput(buf *bytes.Buffer) ([]PVItem, error) {
 		if len(f) != 7 {
 			return nil, fmt.Errorf("pv_worker: bad row %q", line)
 		}
-		deal, _ := strconv.ParseInt(f[0], 10, 64)
-		amt, _ := strconv.ParseFloat(f[3], 64)
-		bal, _ := strconv.ParseFloat(f[4], 64)
-		days, _ := strconv.ParseInt(f[5], 10, 64)
-		out = append(out, PVItem{DealID: deal, Date: f[1], Type: f[2], Amount: amt, Balance: bal, Days: days, Scenario: f[6]})
+
+		deal, err := strconv.ParseInt(f[0], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("pv_worker: bad deal_id %q: %w", f[0], err)
+		}
+		amt, err := strconv.ParseFloat(f[3], 64)
+		if err != nil {
+			return nil, fmt.Errorf("pv_worker: bad amount %q: %w", f[3], err)
+		}
+		bal, err := strconv.ParseFloat(f[4], 64)
+		if err != nil {
+			return nil, fmt.Errorf("pv_worker: bad balance %q: %w", f[4], err)
+		}
+		days, err := strconv.ParseInt(f[5], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("pv_worker: bad days %q: %w", f[5], err)
+		}
+
+		out = append(out, PVItem{
+			DealID: deal, Date: f[1], Type: f[2],
+			Amount: amt, Balance: bal, Days: days, Scenario: f[6],
+		})
+	}
+
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("pv_worker: scan error: %w", err)
 	}
 	if len(out) != total {
 		return nil, fmt.Errorf("pv_worker: expected %d rows, got %d", total, len(out))

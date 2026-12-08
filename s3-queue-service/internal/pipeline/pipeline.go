@@ -83,7 +83,7 @@ func (p *Pipeline) Process(ctx context.Context, t contract.Task) error {
 			if err != nil {
 				return fmt.Errorf("bad cf date %q: %w", r.Date, err)
 			}
-			days := int64(d.Sub(report).Hours() / 24)
+			days := int64(d.Sub(report) / (24 * time.Hour))
 			cfs = append(cfs, worker.CFItem{DealID: r.DealID, Date: r.Date, Type: r.Type, Amount: r.Amount, Balance: r.BalanceAfter, Days: days})
 			k := flowKey{r.DealID, r.Date, r.Type}
 			origAmount[k] = r.Amount

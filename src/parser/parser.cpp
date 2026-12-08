@@ -46,32 +46,32 @@ Curves parser::parseCurveFromString(const std::string &curve) {
 CashFlowItem parser::parseCfFromString(const std::string &cf) {
   std::string id, date, type, tmp = "";
   long double amount = 0, remaining_balance = 0;
-  int days_from_period_start = 0;
+  long long days_from_period_start = 0;
   int state = 0;
 
   for (std::size_t i = 0; i < cf.size(); i++) {
     if (cf[i] == ';') {
       switch (state) {
-      case 0:
-        id = tmp;
-        break;
-      case 1:
-        date = tmp;
-        break;
-      case 2:
-        type = tmp;
-        break;
-      case 3:
-        amount = std::stold(tmp);
-        break;
-      case 4:
-        remaining_balance = std::stold(tmp);
-        break;
-      case 5:
-        days_from_period_start = std::stoi(tmp);
-        break;
-      default:
-        throw std::runtime_error("too many fields");
+        case 0:
+          id = tmp;
+          break;
+        case 1:
+          date = tmp;
+          break;
+        case 2:
+          type = tmp;
+          break;
+        case 3:
+          amount = std::stold(tmp);
+          break;
+        case 4:
+          remaining_balance = std::stold(tmp);
+          break;
+        case 5:
+          days_from_period_start = std::stoll(tmp);
+          break;
+        default:
+          throw std::runtime_error("too many fields");
       }
       tmp = "";
       state++;
@@ -80,7 +80,7 @@ CashFlowItem parser::parseCfFromString(const std::string &cf) {
     }
   }
   if (state == 5) {
-    days_from_period_start = std::stoi(tmp);
+    days_from_period_start = std::stoll(tmp);
     ++state;
   }
   if (state != 6)
