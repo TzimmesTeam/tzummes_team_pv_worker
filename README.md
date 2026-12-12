@@ -1,34 +1,44 @@
-# tzummes_team_pv_worker
-pv worker
+# PV
 
-Схема потоков. Control-plane публикует задачу в subject calc.pv.tasks, pv-worker читает её, тянет из S3 кривые (по curves_uri), cash flow батча (по input_links) и список сделок батча (по deal_ids_link), считает PV, кладёт result.parquet в S3 по детерминированному ключу и публикует событие в subject calc.pv.events. Control-plane по событию помечает батч готовым и выставляет results_ready. Внешний потребитель после этого читает result.parquet из S3 по run_id.
+Библиотека C++20 для дисконтирования денежных потоков. Сервис Cashflow связывает её с исполняемым файлом `cashflow-v2` и передаёт данные через Arrow в том же процессе. Самостоятельная очередь PV и запуск второго контейнера исключены из маршрута.
 
-1. ЧТО СЕРВИС ПРИНИМАЕТ
+## Структура
 
-1.1. Задача из очереди. Транспорт — NATS JetStream, stream CONTROL_PLANE; если stream не существует, сервис создаёт его сам. Subject задач — calc.pv.tasks (переопределяется переменной NATS_REQ_SUBJECT). Consumer — durable с именем pv-worker (переменная NATS_CONSUMER), политика ack явная. Сообщение — JSON со следующими полями: task_id — UUID попытки, возвращается в событии; run_id и batch_id — UUID запуска и батча, из них строится ключ результата в S3; snapshot_id — идентификатор снапшота Data Prep; stage — ожидается значение pv; attempt — номер попытки; portfolio_id — портфель; report_dttm — отчётная дата в формате YYYY-MM-DD, от неё считается tenor; curves_uri — S3-URI файла кривых; input_links — массив объектов вида {"uri": "..."} с S3-URI файлов cash flow батча; deal_ids_link — S3-URI файла со списком сделок батча; source_uri, source_version_id, source_etag, engine_version — служебные поля аудита, на расчёт не влияют.
+Заголовки находятся в `include/pv/`, реализации в `src/`. Каждый слой собирается отдельной целью CMake.
 
-Пример задачи: { "task_id": "6ad15771-aa66-4184-b7c9-6f868d225e9d", "run_id": "080d7600-8a5e-4356-8b91-9f97b292716b", "batch_id": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e", "snapshot_id": "ab12", "stage": "pv", "attempt": 1, "portfolio_id": "portfolio-1", "report_dttm": "2022-08-31", "curves_uri": "s3://irrbb-curated-local/curve_snapshots/default/curves.parquet", "deal_ids_link": "s3://irrbb-artifacts-local/runs/080d7600/plans/t1/batches/seq=1/ids.parquet", "input_links": [{"uri": "s3://irrbb-curated-local/cf_projection/run_id=080d7600/task_id=1a5332ab/result.parquet"}] }
+| Цель | Назначение |
+|---|---|
+| [pv_domain](include/pv/domain) | Срок от даты оценки, подготовленная кривая, интерполяция и правила округления. |
+| [pv_application](include/pv/application) | Сборка сценариев из точек, выбор scalar или AVX2, выдача порций результата через функцию-приёмник. |
+| [pv_arrow](include/pv/adapters/arrow_adapter.hpp) | Проверка схемы, чтение колонок и построение RecordBatch. Включается через `PV_BUILD_ARROW`. |
 
-1.2. Кривые: где лежат и в каком формате. S3-URI из поля curves_uri задачи. Дефолтное соглашение размещения в стенде и проде: s3://<curated-bucket>/curve_snapshots/<snapshot или default>/curves.parquet, локально это s3://irrbb-curated-local/curve_snapshots/default/curves.parquet. Формат — Parquet, одна строка соответствует паре (бакет, сценарий); полный файл содержит 19 бакетов на 7 сценариев, итого 133 строки. Колонки: bucket_id типа int32 — номер бакета от 1 до 19 по сетке BCBS 368 (от «до востребования» до «более 20 лет»); tenor_years типа float32 — граница бакета в годах, от 0.0028 до 25; scenario_code типа string — код сценария, допустимые значения base, parallel_up, parallel_down, steepener, flattener, short_up, short_down; df типа float64 — дисконт-фактор в масштабе 100, то есть значение 99.9732 означает множитель 0.999732, сервис сам нормализует его делением на 100 при подаче в вычислительное ядро. Источник методологии — файл IRRBB_stress_curves.xlsx (подход BCBS 368): базовая G-curve MOEX плюс шесть шоков.
+Для нового источника данных используйте `CurveBuilder` и `PriceScenario`. Новый способ вычисления подключается через `AmountKernel`. Приёмник возвращает false, чтобы прекратить выдачу. Ссылки на порцию действуют только до возврата из функции.
 
-1.3. Cash flow батча.  каждый URI из массива input_links задачи; это файлы-результаты calculation worker. Формат — Parquet со следующими колонками: run_id, batch_id, task_id типа string — сквозные идентификаторы расчёта; deal_id типа int64 — идентификатор сделки; date типа string в формате YYYY-MM-DD — дата потока; type типа string — тип потока, допустимые значения interest, principal, close; amount типа float64 — сумма потока, знак уже корректный (отрицательные потоки допустимы); balance_after типа float64 — остаток основного долга после потока; days типа int64 — количество дней в периоде, для расчёта tenor не используется.
+## Контракт Arrow
 
-1.4. Состав батча.  Формат — Parquet с единственной колонкой deal_id типа int64. Назначение — проверка полноты: если хотя бы один deal_id из этого файла не покрыт строками cash flow из пункта 1.3, задача завершается событием error, поскольку control-plane требует коммит результатов всего батча целиком.
+`pv::LoadCurves` принимает таблицу с полями `bucket_id` (int32), `tenor_years` (float32), `scenario_code` (utf8) и `df` (float64 в процентах). `pv::Discount` принимает денежные потоки, подготовленные кривые, отчётную дату в днях Unix и режим вычисления. Срок равен разности дат платежа и оценки, делённой на 365. Результат сохраняет поля потока и добавляет `scenario_code` и `pv_amount`. Строки сгруппированы по сценарию и сохраняют порядок входных потоков внутри группы.
 
-1. СЕМАНТИКА РАСЧЁТА
+## Сборка и тестирование
 
-Tenor потока вычисляется как количество календарных дней между date потока и report_dttm задачи, делённое на 365. Дисконт-фактор для полученного tenor берётся линейной интерполяцией между точками бакетов соответствующего сценария; если tenor меньше первого бакета или больше последнего, значение зажимается по крайней точке (clamp). Приведённая стоимость вычисляется по формуле pv = amount × df / 100, где df — интерполированное значение из файла кривых в масштабе 100. Расчёт выполняется для всех сценариев, присутствующих в файле кривых. Результат всего батча записывается в S3 до публикации success-события, поэтому к моменту готовности запуска все объекты уже существуют.
+CMake от 3.18, компилятор C++20 и GoogleTest. Для базовой сборки без Arrow опустите оба параметра `-DPV_*` и команду получения пути к PyArrow.
 
-1. ЧТО СЕРВИС ОТДАЁТ
+```bash
+arrow=$(python -c 'from pathlib import Path; import pyarrow; print(Path(pyarrow.__file__).parent)')
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPV_BUILD_ARROW=ON -DPV_ARROW_ROOT="$arrow"
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure --no-tests=error
+cmake --install build --prefix "$PWD/out"
+```
 
-3.1. Данные: result.parquet в S3. Ключ детерминированный и строится из идентификаторов задачи: s3://<curated-bucket>/pv_projection/run_id=<run_id>/batch_id=<batch_id>/result.parquet. Бакет и префикс настраиваются переменными S3_CURATED_BUCKET и PV_OUTPUT_PREFIX, локальные значения по умолчанию — irrbb-curated-local и pv_projection. Повторная попытка расчёта перезаписывает тот же ключ, что обеспечивает идемпотентность. Одна строка результата соответствует паре (поток, сценарий). Колонки: run_id, batch_id, task_id типа string; deal_id типа int64; date типа string YYYY-MM-DD; type типа string; amount типа float64 — исходная сумма потока; pv типа float64 — дисконтированная сумма; balance_after типа float64; days типа int64; scenario_code типа string.
+Пример подключения в CMake при установленном Arrow с конфигурацией CMake или заданном `PV_ARROW_ROOT` для PyArrow.
 
-3.2. Подтверждение: событие в очередь. Subject — calc.pv.events (переменная NATS_RES_SUBJECT). Успех публикуется после записи всего батча в S3 и выглядит так: {"task_id": "6ad15771-...", "status": "success"}.
+```cmake
+set(PV_BUILD_TESTS OFF)
+set(PV_BUILD_ARROW ON)
+add_subdirectory("../tzummes_team_pv_worker" pv)
+target_link_libraries(my_service PRIVATE pv_arrow)
+```
 
-1. ГДЕ ВНЕШНИЙ ПОТРЕБИТЕЛЬ БЕРЁТ РЕЗУЛЬТАТ
+## Выпуск
 
-Шаг первый: вызвать GET /v1/runs?snapshot_id=<id> у control-plane и получить run_id. Шаг второй: поллить GET /v1/runs/<run_id> до появления results_ready=true. Шаг третий: прочитать результаты из S3 — либо перечислить весь префикс pv_projection/run_id=<run_id>/ и забрать все батчи, либо взять конкретные batch_id из GET /v1/runs/<run_id>/batches и прочитать ключи из пункта 3.1. Шаг четвёртый: агрегировать по своему усмотрению. 
-
-1. КОНФИГУРАЦИЯ СЕРВИСА (ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ)
-
-NATS_URL, по умолчанию nats://nats:4222 — адрес NATS. NATS_STREAM, по умолчанию CONTROL_PLANE — имя stream. NATS_REQ_SUBJECT, по умолчанию calc.pv.tasks — subject задач. NATS_RES_SUBJECT, по умолчанию calc.pv.events — subject событий. NATS_CONSUMER, по умолчанию pv-worker — durable-имя consumer. S3_ENDPOINT, по умолчанию http://s3:8333 — S3 endpoint внутри сети compose. S3_REGION, по умолчанию us-east-1. S3_ACCESS_KEY_ID и S3_SECRET_ACCESS_KEY, по умолчанию zimmes-local и zimmes-local-s3-secret — креды S3. S3_PATH_STYLE, по умолчанию true — path-style addressing, обязателен для SeaweedFS. S3_CURATED_BUCKET, по умолчанию irrbb-curated-local — бакет результата. PV_OUTPUT_PREFIX, по умолчанию pv_projection — префикс ключа результата. PV_WORKER_BIN, по умолчанию /app/pv_worker — путь до бинаря C++-ядра.
+[CI](.github/workflows/workflow.yml) проверяет структуру, зависимости слоёв, clang-format 18.1.8, ASan/UBSan и Release с Arrow. Пакет `pv-linux-x86_64-arrow26.tar.gz` содержит заголовки и статические библиотеки. Потребитель предоставляет совместимую библиотеку Arrow 26. Аннотированный тег вида `v1.2.3` с сообщением и файлом `docs/release/v1.2.3.md` публикует пакет в GitHub Release.
