@@ -5,6 +5,13 @@
 #include <memory>
 #include <string>
 namespace pv {
+struct CurveQuote {
+  int32_t bucket;
+  float tenor_years;
+  std::string scenario;
+  double factor_percent;
+};
+
 struct Scenario {
   std::string code;
   PreparedCurve curve;
@@ -17,7 +24,7 @@ public:
 
 class CurveBuilder {
 public:
-  void add(int32_t bucket, float tenor, const std::string &scenario, double df);
+  void add(const CurveQuote &quote);
   std::shared_ptr<const PreparedCurves> finish() const;
 
 private:

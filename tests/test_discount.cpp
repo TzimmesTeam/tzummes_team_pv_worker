@@ -1,7 +1,9 @@
 #include "pv/application/curve_builder.hpp"
 #include "pv/application/discount.hpp"
 #include "pv/domain/prepared_curve.hpp"
+#include "pv/application/price_scenario.hpp"
 #include <gtest/gtest.h>
+
 TEST(Discount, CalendarAndInterpolation) {
   pv::PreparedCurve curve({{0, 1}, {1, .9L}, {2, .7L}});
   EXPECT_DOUBLE_EQ(curve.Factor(pv::PaymentTenor(-1)), 1);
@@ -20,7 +22,6 @@ TEST(Discount, DecimalEdgesAndRemainder) {
     EXPECT_EQ(expected[i], actual[i]);
 }
 
-#include "pv/application/price_scenario.hpp"
 TEST(Discount, StopsWhenSinkFails) {
   pv::PreparedCurve curve({{0, 1}});
   int calls = 0;
@@ -36,10 +37,10 @@ TEST(Discount, StopsWhenSinkFails) {
 
 TEST(CurveBuilder, SeparatesScenariosAndKeepsHistoricalPrecision) {
   pv::CurveBuilder builder;
-  builder.add(2, 1, "stress", 80);
-  builder.add(1, 0, "base", 100);
-  builder.add(2, 1, "base", 90);
-  builder.add(2, 1, "base", 90);
+  builder.add({2, 1, "stress", 80});
+  builder.add({1, 0, "base", 100});
+  builder.add({2, 1, "base", 90});
+  builder.add({2, 1, "base", 90});
   const auto prepared = builder.finish();
   ASSERT_EQ(prepared->scenarios.size(), 2);
   EXPECT_EQ(prepared->scenarios.front().code, "base");

@@ -66,7 +66,7 @@ std::shared_ptr<arrow::RecordBatch> MakeFlows(const std::vector<Flow> &flows) {
            arrow::field("amount", arrow::float64()),
            arrow::field("balance_after", arrow::float64()),
            arrow::field("accrual_days", arrow::int32())}),
-      flows.size(),
+      static_cast<int64_t>(flows.size()),
       {Array<arrow::Int64Builder>(ids), Array<arrow::Int64Builder>(sequences),
        Array<arrow::Date32Builder>(dates), Array<arrow::StringBuilder>(types),
        Array<arrow::DoubleBuilder>(amounts), Array<arrow::DoubleBuilder>(balances),
@@ -131,7 +131,8 @@ Outputs LegacyOutput(const std::vector<Point> &points, const std::vector<Flow> &
   for (const auto &point : points) {
     auto t = fixed(point.tenor, 4);
     auto df = fixed(point.factor_percent / 100., 10);
-    auto key = std::to_string(point.bucket) + ";" + t + ";" + point.scenario + ";" + df;
+    auto key = std::to_string(point.bucket);
+    key.append(";").append(t).append(";").append(point.scenario).append(";").append(df);
     groups[point.scenario][key] = {std::stold(t), std::stold(df)};
   }
   Outputs expected;
@@ -301,8 +302,12 @@ TEST(ArrowAdapter, DISABLED_MeasureFullBatchAndCurvePreparation) {
             << "  prepared scalar batch: " << MedianMilliseconds(scalar_ms) << '\n';
   if (!simd_ms.empty())
     std::cout << "  prepared AVX2 batch: " << MedianMilliseconds(simd_ms) << '\n';
+}
 
+TEST(ArrowAdapter, DISABLED_MeasureInterpolation) {
+  const auto points = PortfolioCurves();
   std::vector<pv::CurvePoint> scenario;
+  scenario.reserve(19);
   for (int i = 0; i < 19; ++i)
     scenario.push_back({points[i].tenor, points[i].factor_percent / 100.0});
   const pv::PreparedCurve prepared_scenario(scenario);
@@ -315,13 +320,13 @@ TEST(ArrowAdapter, DISABLED_MeasureFullBatchAndCurvePreparation) {
         std::upper_bound(scenario.begin(), scenario.end(), t,
                          [](long double t, const auto &point) { return t < point.tenor; });
     const auto lo = hi - 1;
-    return pv::InterpolatedFactor(t, lo->tenor, lo->factor, hi->tenor - lo->tenor,
-                                  hi->factor - lo->factor);
+    return lo->factor + (t - lo->tenor) / (hi->tenor - lo->tenor) * (hi->factor - lo->factor);
   };
   std::mt19937 random(456);
   std::vector<long double> tenors;
+  tenors.reserve(100000);
   for (int i = 0; i < 100000; ++i)
-    tenors.push_back(pv::PaymentTenor(random() % 10000));
+    tenors.push_back(pv::PaymentTenor(static_cast<int64_t>(random() % 10000)));
   std::vector<double> unprepared_ms, prepared_ms;
   for (int sample = 0; sample < 16; ++sample) {
     const auto measure = [&](const auto &interpolate, auto &timings) {

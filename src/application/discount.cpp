@@ -25,15 +25,19 @@ void ScalarAmounts(const double *amounts, const long double *factors, std::size_
 }
 
 #if PV_HAS_AVX2_TARGET
+// This kernel is selected only at runtime on AVX2-capable x86 processors.
+// NOLINTBEGIN(portability-simd-intrinsics)
 __attribute__((target("avx2"))) void
 VectorAmounts(const double *amounts, const long double *factors, std::size_t count, double *out) {
   const auto scale = _mm256_set1_pd(kDecimalScale);
   const auto mask = _mm256_set1_pd(-0.0);
   const auto roundingError = _mm256_set1_pd(kRoundingError);
   std::size_t i = 0;
-  for (; i + 4 <= count; i += 4) {
+  for (; count - i >= 4; i += 4) {
+    // SIMD is a double-precision fast path. Ambiguous lanes are recomputed below.
     const auto discount =
-        _mm256_setr_pd(factors[i], factors[i + 1], factors[i + 2], factors[i + 3]);
+        _mm256_setr_pd(static_cast<double>(factors[i]), static_cast<double>(factors[i + 1]),
+                       static_cast<double>(factors[i + 2]), static_cast<double>(factors[i + 3]));
     const auto value = _mm256_mul_pd(_mm256_loadu_pd(amounts + i), discount);
     const auto scaled = _mm256_mul_pd(value, scale);
     const auto rounded = _mm256_round_pd(scaled, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
@@ -57,6 +61,7 @@ VectorAmounts(const double *amounts, const long double *factors, std::size_t cou
   }
   ScalarAmounts(amounts + i, factors + i, count - i, out + i);
 }
+// NOLINTEND(portability-simd-intrinsics)
 #endif
 
 AmountKernel SelectKernel(DiscountMode mode) {

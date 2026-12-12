@@ -15,8 +15,8 @@ bool PriceScenario(const PreparedCurve &curve, const std::vector<long double> &t
   if (tenors.size() != normalized_amounts.size())
     throw std::invalid_argument("tenor count differs from amount count");
   constexpr std::size_t kBlockSize = 256;
-  std::array<long double, kBlockSize> factors;
-  std::array<double, kBlockSize> values;
+  std::array<long double, kBlockSize> factors{};
+  std::array<double, kBlockSize> values{};
 
   for (std::size_t offset = 0; offset < normalized_amounts.size(); offset += kBlockSize) {
     const auto length = std::min(kBlockSize, normalized_amounts.size() - offset);

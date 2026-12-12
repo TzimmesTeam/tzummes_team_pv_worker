@@ -30,3 +30,12 @@ jobs:
             echo 'Domain must not depend on application' >&2
             exit 1
           fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install clang-tidy==18.1.8 pyarrow==26.0.1
+      - name: Analyze production code and tests
+        run: |
+          arrow=$(python -c 'from pathlib import Path; import pyarrow; print(Path(pyarrow.__file__).parent)')
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DPV_BUILD_ARROW=ON -DPV_ARROW_ROOT="$arrow"
+          ./scripts/lint.sh build

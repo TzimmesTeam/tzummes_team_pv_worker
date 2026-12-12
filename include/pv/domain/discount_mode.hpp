@@ -1,4 +1,4 @@
 #pragma once
 namespace pv {
-enum class DiscountMode { kAuto, kScalar, kSimd };
+enum class DiscountMode : unsigned char { kAuto, kScalar, kSimd };
 }
