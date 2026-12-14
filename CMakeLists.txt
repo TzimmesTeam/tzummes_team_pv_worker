@@ -1,89 +1,66 @@
-cmake_minimum_required(VERSION 3.15)
-project(pv_worker VERSION 1.0.0 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.18)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+project(pv VERSION 2.1.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
-    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS
-            "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
+option(PV_BUILD_TESTS "Build PV tests" ON)
+option(PV_BUILD_ARROW "Build the native Arrow adapter" OFF)
+if(NOT DEFINED PV_ARROW_ROOT)
+set(PV_ARROW_ROOT "" CACHE PATH "PyArrow installation directory")
 endif()
 
-add_compile_options(
-        -Wall -Wextra -Wpedantic
-        $<$<CONFIG:Release>:-O3>
-        $<$<CONFIG:Release>:-DNDEBUG>
-        $<$<CONFIG:Release>:-fno-math-errno>
-        $<$<CONFIG:Release>:-fno-trapping-math>
-)
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+add_library(pv_domain STATIC src/domain/prepared_curve.cpp)
+target_compile_features(pv_domain PUBLIC cxx_std_20)
+target_include_directories(pv_domain PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
+add_library(pv_application STATIC src/application/discount.cpp src/application/curve_builder.cpp)
+target_link_libraries(pv_application PUBLIC pv_domain)
+install(TARGETS pv_domain pv_application ARCHIVE DESTINATION lib)
+install(DIRECTORY include/pv/domain include/pv/application DESTINATION include/pv)
 
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
-    message(STATUS "Using ccache: ${CCACHE_PROGRAM}")
-endif()
-
-include(FetchContent)
-
-set(WITH_GFLAGS   OFF CACHE BOOL "" FORCE)
-set(WITH_GTEST    OFF CACHE BOOL "" FORCE)
-set(WITH_UNWIND   OFF CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-
-set(BUILD_TESTING OFF)
-FetchContent_Declare(glog
-        GIT_REPOSITORY https://github.com/google/glog.git
-        GIT_TAG        v0.7.1
-        GIT_SHALLOW    TRUE)
-FetchContent_MakeAvailable(glog)
-unset(BUILD_TESTING)
-unset(BUILD_TESTING CACHE)
-
-add_library(lib STATIC
-        src/curves/curves.cpp
-        src/parser/parser.cpp
-        src/cf/cf.cpp
-        src/io/console_io.cpp
-        src/worker/worker.cpp)
-target_include_directories(lib PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
-        $<INSTALL_INTERFACE:include>)
-target_link_libraries(lib PUBLIC glog::glog)
-
-add_executable(app src/main.cpp)
-target_link_libraries(app PRIVATE lib)
-
-option(PV_BUILD_TESTS "Build pv_worker unit tests" ON)
 if(PV_BUILD_TESTS)
+    include(FetchContent)
     FetchContent_Declare(googletest
-            GIT_REPOSITORY https://github.com/google/googletest.git
-            GIT_TAG        v1.14.0
-            GIT_SHALLOW    TRUE)
+            URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.14.0
+        URL_HASH SHA256=8ad598c73ad796e0d8280b082cebd82a630d73e73cd3c70057938a6501bba5d7)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)
 
     enable_testing()
-    add_executable(tests tests/test.cpp)
-    target_link_libraries(tests PRIVATE lib GTest::gtest_main)
-
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        target_compile_options(tests PRIVATE
-                $<$<CONFIG:Debug>:-fsanitize=address,undefined>
-                $<$<CONFIG:Debug>:-fno-omit-frame-pointer>)
-        target_link_options(tests PRIVATE
-                $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
-    endif()
+    add_executable(tests tests/test_discount.cpp)
+    target_link_libraries(tests PRIVATE pv_application GTest::gtest_main)
 
     include(GoogleTest)
     gtest_discover_tests(tests)
 endif()
 
-install(TARGETS app RUNTIME DESTINATION bin)
-install(TARGETS lib
-        ARCHIVE DESTINATION lib
-        LIBRARY DESTINATION lib)
+if(PV_BUILD_ARROW)
+    if(PV_ARROW_ROOT)
+        file(GLOB pv_arrow_libraries "${PV_ARROW_ROOT}/libarrow.so*")
+        if(NOT pv_arrow_libraries OR NOT EXISTS "${PV_ARROW_ROOT}/include/arrow/api.h")
+            message(FATAL_ERROR "PV_ARROW_ROOT does not contain Arrow headers and libarrow.so")
+        endif()
+        list(GET pv_arrow_libraries 0 pv_arrow_library)
+        add_library(Arrow::arrow_shared SHARED IMPORTED)
+        set_target_properties(Arrow::arrow_shared PROPERTIES
+                IMPORTED_LOCATION "${pv_arrow_library}"
+                INTERFACE_INCLUDE_DIRECTORIES "${PV_ARROW_ROOT}/include")
+    else()
+        find_package(Arrow CONFIG REQUIRED)
+    endif()
+
+    add_library(pv_arrow STATIC src/adapters/arrow_adapter.cpp)
+    install(TARGETS pv_arrow ARCHIVE DESTINATION lib)
+    install(DIRECTORY include/pv/adapters DESTINATION include/pv)
+    target_compile_features(pv_arrow PUBLIC cxx_std_20)
+    target_link_libraries(pv_arrow PUBLIC pv_application Arrow::arrow_shared)
+
+    if(PV_BUILD_TESTS)
+        add_executable(pv_arrow_tests tests/test_arrow_adapter.cpp)
+        target_link_libraries(pv_arrow_tests PRIVATE pv_arrow GTest::gtest_main)
+        gtest_discover_tests(pv_arrow_tests)
+    endif()
+endif()
