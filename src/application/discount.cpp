@@ -30,7 +30,8 @@ std::vector<Valuation> PriceSchedule(std::int64_t schedule, std::span<const Paym
       if (!payment.eligible)
         continue;
       const auto factor = scenario.curve.Factor(PaymentTenor(payment.days));
-      const auto amount = RoundEight(DiscountedAmount(RoundEight<long double>(payment.amount), factor));
+      const auto amount =
+          RoundEight(DiscountedAmount(RoundEight<long double>(payment.amount), factor));
       if (!std::isfinite(factor) || !std::isfinite(amount))
         throw std::invalid_argument("nonfinite valuation");
       result.push_back({schedule, payment.sequence, scenario.code, factor, amount});
