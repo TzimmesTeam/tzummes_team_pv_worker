@@ -1,4 +1,7 @@
 #include "pv/application/discount.hpp"
+#include "pv/application/curve_builder.hpp"
+#include <set>
+#include <stdexcept>
 #include "pv/domain/discount_math.hpp"
 #include "pv/domain/rounding.hpp"
 #include "pv/domain/discount_mode.hpp"
@@ -10,6 +13,32 @@
 #endif
 
 namespace pv {
+std::vector<Valuation> PriceSchedule(std::int64_t schedule, std::span<const Payment> payments,
+                                     std::span<const Scenario> scenarios) {
+  if (scenarios.empty())
+    throw std::invalid_argument("schedule has no scenarios");
+  std::set<std::string> codes;
+  std::vector<Valuation> result;
+  for (const auto &scenario : scenarios) {
+    if (scenario.code.empty() || !codes.insert(scenario.code).second)
+      throw std::invalid_argument("missing or duplicate scenario");
+    std::int64_t previous = -1;
+    for (const auto &payment : payments) {
+      if (payment.sequence <= previous)
+        throw std::invalid_argument("flow sequence must increase");
+      previous = payment.sequence;
+      if (!payment.eligible)
+        continue;
+      const auto factor = scenario.curve.Factor(PaymentTenor(payment.days));
+      const auto amount = RoundEight(DiscountedAmount(RoundEight<long double>(payment.amount), factor));
+      if (!std::isfinite(factor) || !std::isfinite(amount))
+        throw std::invalid_argument("nonfinite valuation");
+      result.push_back({schedule, payment.sequence, scenario.code, factor, amount});
+    }
+  }
+  return result;
+}
+
 bool SupportsVectorKernel() {
 #if PV_HAS_AVX2_TARGET
   return __builtin_cpu_supports("avx2");

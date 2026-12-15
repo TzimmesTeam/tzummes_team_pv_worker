@@ -4,6 +4,24 @@
 #include "pv/application/price_scenario.hpp"
 #include <gtest/gtest.h>
 
+TEST(Discount, PricesOnlyMappedPaymentsIncludingZero) {
+  const pv::Scenario scenarios[] = {{"base", pv::PreparedCurve({{1, .9L}})},
+                                    {"shock", pv::PreparedCurve({{1, .8L}})}};
+  const pv::Payment flows[] = {{0, 0, 900, false}, {1, 365, 100, true}, {2, 365, 0, true}};
+  const auto base = pv::PriceSchedule(4, flows, std::span(scenarios).first(1));
+  ASSERT_EQ(base.size(), 2);
+  EXPECT_EQ(base[0].schedule, 4);
+  EXPECT_EQ(base[0].sequence, 1);
+  EXPECT_EQ(base[0].factor, .9L);
+  EXPECT_EQ(base[0].amount, 90);
+  EXPECT_EQ(base[1].amount, 0);
+  const auto shock = pv::PriceSchedule(5, std::span(flows).first(2), std::span(scenarios).last(1));
+  ASSERT_EQ(shock.size(), 1);
+  EXPECT_EQ(shock[0].scenario, "shock");
+  EXPECT_EQ(shock[0].amount, 80);
+  EXPECT_THROW(pv::PriceSchedule(5, flows, {}), std::invalid_argument);
+}
+
 TEST(Discount, CalendarAndInterpolation) {
   pv::PreparedCurve curve({{0, 1}, {1, .9L}, {2, .7L}});
   EXPECT_DOUBLE_EQ(curve.Factor(pv::PaymentTenor(-1)), 1);
